@@ -41,7 +41,8 @@
   #menu a.mini{padding:2px 8px;font-size:1.4vh;color:#33406a;text-decoration:none}
   #menu a.mini:focus,#menu a.mini:hover{color:#9fb3e0;outline:none}
   #v{display:none;width:100%;height:100%;object-fit:contain}
-  #vd{display:none;position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
+  #vdc{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#000;overflow:hidden}
+  #vdc iframe{position:absolute;top:-1%;left:-1%;width:102%;height:102%;border:0;pointer-events:none}
   #promo{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#111;z-index:8;overflow:hidden}
   #promoFondo{position:absolute;top:-6%;left:-6%;width:112%;height:112%;background-size:cover;background-position:center;
        filter:blur(28px) brightness(.45)}
@@ -281,7 +282,7 @@
 <button id="btnMenu">☰ Menú</button>
 
 <video id="v" autoplay muted playsinline></video>
-<video id="vd" muted playsinline></video>
+<div id="vdc"><iframe id="vdi" allow="autoplay" allowfullscreen></iframe></div>
 <div id="yt"><div id="ytPlayer"></div></div>
 <div id="dr"><iframe id="drMarco" allow="autoplay" allowfullscreen></iframe></div>
 <div id="promo">
@@ -445,7 +446,7 @@
 <script>
   var q = location.search;
   if (q.indexOf('config') < 0) {
-    var VERSION = '65';
+    var VERSION = '66';
     var nombres = { tienda1:'TV 1', tienda2:'TV 2', tienda3:'TV 3', tienda4:'TV 4', boxes:'TV Boxes', patio:'TV Patio', beta:'TV Beta', lucas:'lucas' };
     var $ = function(id){ return document.getElementById(id); };
     var v = $('v'), menu = $('menu'), capa = $('capa'), aviso = $('aviso'), msg = $('msg'), cargando = $('cargando');
@@ -603,35 +604,30 @@
       document.getElementsByTagName('head')[0].appendChild(sc);
     }
     // ---- Videos de Drive mezclados con los de YouTube (se guardan como "dr:ID") ----
-    var vd = $('vd'), enDrive = false;
+    var enDrive = false, timerVD = null, durs = {}, idVD = '';
     function esDr(id){ return String(id || '').indexOf('dr:') === 0; }
     function pararVD(){
-      enDrive = false;
-      try { vd.pause(); } catch(e){}
-      vd.removeAttribute('src'); try { vd.load(); } catch(e){}
-      vd.style.display = 'none';
+      enDrive = false; idVD = '';
+      clearTimeout(timerVD);
+      $('vdi').src = 'about:blank';
+      $('vdc').style.display = 'none';
     }
+    // Drive no deja leer cuándo termina: se usa la duración que guardó la configuración
     function ponerVD(id){
-      enDrive = true;
+      enDrive = true; idVD = id;
       if (yt) { try { yt.stopVideo(); } catch(e){} }
       $('yt').style.display = 'none';
-      vd.style.display = 'block';
-      vd.muted = !conSonido;
-      vd.src = 'https://drive.google.com/uc?export=download&id=' + id.slice(3);
-      try { var pr = vd.play(); if (pr && pr['catch']) pr['catch'](function(){}); } catch(e){}
+      $('vdc').style.display = 'block';
+      cargando.style.display = 'none'; msg.style.display = 'none';
+      clearTimeout(timerVD);
+      if (enNegro) { $('vdi').src = 'about:blank'; return; }
+      $('vdi').src = 'https://drive.google.com/file/d/' + id.slice(3) + '/preview?autoplay=1&mute=1';
+      marcarOk();
+      var seg = +durs[id.slice(3)] || 60;
+      timerVD = setTimeout(function(){ if (enDrive && idVD === id) siguienteYT(); }, (seg + 2) * 1000);
     }
-    vd.addEventListener('playing', function(){ if (!enDrive) return; ytErrores = 0; marcarOk(); cargando.style.display = 'none'; msg.style.display = 'none'; });
-    vd.addEventListener('ended', function(){ if (enDrive) siguienteYT(); });
-    vd.addEventListener('error', function(){
-      if (!enDrive || !vd.getAttribute('src')) return;
-      ytErrores++;
-      if (ytErrores < ytIds.length) { siguienteYT(); return; }
-      cargando.style.display = 'none';
-      msg.innerHTML = 'No se pudieron reproducir los videos de <b>' + nombres[actual] + '</b><br>Revisá que los de Drive estén compartidos con "Cualquier persona con el enlace"';
-      msg.style.display = 'flex';
-    });
     function reiniciarUno(){
-      if (esDr(ytIds[0])) { try { vd.currentTime = 0; vd.play(); } catch(e){} }
+      if (esDr(ytIds[0])) ponerVD(ytIds[0]);
       else { try { yt.seekTo(0, true); yt.playVideo(); } catch(e){} }
     }
 
@@ -830,11 +826,11 @@
         aviso.style.display = 'none';
         msg.style.display = 'none';
         cargando.style.display = 'none';
-        if (enDrive) { try { vd.pause(); } catch(e){} }
+        if (enDrive) { clearTimeout(timerVD); $('vdi').src = 'about:blank'; }
         else if (modoYT) { if (yt && ytListo) { try { yt.pauseVideo(); yt.mute(); } catch(e){} } }
         else v.pause();
       } else {
-        if (enDrive) { try { vd.play(); } catch(e){} }
+        if (enDrive) { ponerVD(idVD); }
         else if (modoYT) { if (yt && ytListo) { try { yt.playVideo(); if (conSonido) yt.unMute(); } catch(e){} } }
         else play();
         marcarOk();
@@ -1104,7 +1100,7 @@
         if (dr.length) { ponerDrive(dr); arrancarChequeo(); return; }
         pararDrive();
         if (L && L.recargar) { try { localStorage.setItem('recargar', String(L.recargar)); } catch(e){} }
-        ultimaL = L; franjaActual = franjaDe(L, clave); vigilarFranja();
+        ultimaL = L; durs = (L && L.durs) || {}; franjaActual = franjaDe(L, clave); vigilarFranja();
         if (L && L.yt) { versionActual = L.v; ponerYT(idsDe(L, clave)); arrancarChequeo(); return; }
         pararYT();
         v.style.display = 'block';
@@ -1148,7 +1144,7 @@
         pedirLista(function(L){
           if (!L || !actual) return;
           revisarRecarga(L);
-          ultimaL = L;
+          ultimaL = L; durs = L.durs || {};
           calidad = L.calidad || ''; pedirCalidad();
           escalar = L.escala !== 'normal'; ajustarEscala();
           promos = L.promos || [];
@@ -1415,10 +1411,44 @@
     });
   }
 
+  // Los videos de Drive necesitan la duración: se pide sola al script, o se escribe a mano
+  function ponerCampoSeg(sl, mostrar, crudo){
+    if (!sl.seg) {
+      sl.seg = document.createElement('input');
+      sl.seg.type = 'number'; sl.seg.min = '3'; sl.seg.className = 'segDrive';
+      sl.seg.placeholder = 'Duración en segundos';
+      sl.seg.style.cssText = 'width:100%;box-sizing:border-box;margin-top:6px;padding:7px;border:1px solid #bbb;border-radius:6px;font-size:13px';
+      sl.seg.addEventListener('input', hayCambios);
+      sl.link.parentNode.insertBefore(sl.seg, sl.link.nextSibling);
+    }
+    sl.seg.style.display = mostrar ? '' : 'none';
+    if (!mostrar) { sl.seg.value = ''; return; }
+    if (sl.seg.value || sl.pidiendo === crudo) return;
+    sl.pidiendo = crudo;
+    pedirDuracion(crudo).then(seg => {
+      sl.pidiendo = null;
+      if (seg && !sl.seg.value && sl.id === 'dr:' + crudo) { sl.seg.value = seg; hayCambios(); }
+      if (!seg && !sl.seg.value) { sl.estado.className = 'estado error'; sl.estado.textContent = 'Escribí cuántos segundos dura el video.'; }
+    });
+  }
+  function pedirDuracion(id){
+    return new Promise(ok => {
+      const nombre = 'cbDur' + (++nPedido) + '_' + Date.now();
+      const sc = document.createElement('script');
+      let listo = false;
+      const fin = seg => { if (listo) return; listo = true; try { delete window[nombre]; } catch(e){} if (sc.parentNode) sc.parentNode.removeChild(sc); ok(seg); };
+      window[nombre] = d => fin(d && d.ok ? d.seg : 0);
+      sc.onerror = () => fin(0);
+      sc.src = `${API}?accion=duracion&id=${encodeURIComponent(id)}&callback=${nombre}&t=${Date.now()}`;
+      document.head.appendChild(sc);
+      setTimeout(() => fin(0), 15000);
+    });
+  }
+
   function leerLink(sl){
     const t = sl.link.value.trim();
     sl.estado.className = 'estado'; sl.estado.textContent = '';
-    if (!t) { sl.id = null; sl.el.classList.add('vacio'); sl.previa.innerHTML = ''; contar(); return; }
+    if (!t) { sl.id = null; sl.el.classList.add('vacio'); sl.previa.innerHTML = ''; if (sl.seg) { sl.seg.value = ''; sl.seg.style.display = 'none'; } contar(); return; }
     const esDrive = /drive\.google\.com/.test(t);
     const crudo = esDrive ? idDrive(t) : idYouTube(t);
     if (!crudo) {
@@ -1428,6 +1458,7 @@
       contar(); return;
     }
     const id = esDrive ? 'dr:' + crudo : crudo;
+    ponerCampoSeg(sl, esDrive, crudo);
     if (id === sl.id) return;
     sl.id = id;
     sl.el.classList.remove('vacio');
@@ -1465,6 +1496,8 @@
       L.horarios[clave] = { propio: true, activo: p.activo.checked, desde: p.desde.value || '07:00',
                             hasta: p.hasta.value || '22:00', dias: leerDias(p.dias) };
     });
+    L.durs = {};
+    slots.forEach(sl => { if (sl.id && sl.id.indexOf('dr:') === 0 && sl.seg && +sl.seg.value) L.durs[sl.id.slice(3)] = +sl.seg.value; });
     L.ocultas = Array.from(document.querySelectorAll('.ocultaHome:checked')).map(c => c.getAttribute('data-tv'));
     L.menuHorario = {};
     Object.keys(menuUI).forEach(clave => {
@@ -1548,7 +1581,10 @@
     slots.forEach(sl => {
       let id = null;
       if (L.slots && L.slots[sl.clave]) id = L.slots[sl.clave][sl.n - 1] || null;
-      if (id && !/^[a-zA-Z0-9_-]{11}$/.test(id)) id = null; // links viejos de Drive
+      if (id && !/^[a-zA-Z0-9_-]{11}$/.test(id) && !/^dr:[a-zA-Z0-9_-]{20,}$/.test(id)) id = null; // links viejos
+      if (id && id.indexOf('dr:') === 0 && L.durs && L.durs[id.slice(3)]) {
+        ponerCampoSeg(sl, true, id.slice(3)); sl.seg.value = L.durs[id.slice(3)];
+      }
       if (id) { sl.link.value = linkVisible(id); leerLink(sl); }
       else { sl.link.value = ''; leerLink(sl); }
     });
