@@ -407,7 +407,7 @@
 
     function guardar(k){ try{ localStorage.setItem('pantalla', k); }catch(e){} }
     function leer(){ try{ return localStorage.getItem('pantalla'); }catch(e){ return null; } }
-    var API = 'https://script.google.com/macros/s/AKfycbyKiRcrn2P1Nt3K5VgYgntVtK6s6P51efD56zF3Vk-k5EQc6QDZTtXyvR0zesP7kDDB2Q/exec';
+    var API = 'https://script.google.com/macros/s/AKfycbx4xblYCVvDut-6U_vkqq8iiDB0O93tU_pMp7tuYReGvSfRUwpLsYJTlPld3BF50itH/exec';
     var nPedido = 0;
     function pedirLista(cb){
       var nombre = 'cbLista' + (++nPedido) + '_' + new Date().getTime();
@@ -1319,7 +1319,7 @@
   }
 
   // ---- Guardado en la planilla (Apps Script), sin claves ----
-  const API = 'https://script.google.com/macros/s/AKfycbyKiRcrn2P1Nt3K5VgYgntVtK6s6P51efD56zF3Vk-k5EQc6QDZTtXyvR0zesP7kDDB2Q/exec';
+  const API = 'https://script.google.com/macros/s/AKfycbx4xblYCVvDut-6U_vkqq8iiDB0O93tU_pMp7tuYReGvSfRUwpLsYJTlPld3BF50itH/exec';
   let nPedido = 0;
   function pedirDatos(){
     return new Promise((ok, mal) => {
