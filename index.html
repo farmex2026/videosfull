@@ -12,15 +12,34 @@
 <style>
   html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Arial,sans-serif;overflow:hidden}
   #menu{display:none;height:100%;flex-direction:column;align-items:center;justify-content:center;
-        gap:1.4vh;padding:2vh 0;box-sizing:border-box;overflow:auto}
-  #menu h1{font-size:3.4vh;margin:1vh 0 0;font-weight:normal}
-  #verMenu{font-size:1.9vh;color:#777;margin:0}
-  #menu a.mini{width:auto;padding:2px 8px;font-size:1.4vh;background:transparent;color:#444;border:0}
-  #menu a.mini:focus,#menu a.mini:hover{color:#999;border-color:transparent}
-  #menu a{display:block;width:min(340px,80vw);padding:1.8vh;font-size:3vh;text-align:center;color:#fff;
-          text-decoration:none;background:#1c3f8f;border:3px solid transparent;border-radius:10px;box-sizing:border-box}
-  #menu a:focus,#menu a:hover{border-color:#ffd100;outline:none;background:#2a57c4}
-  #menu a.chico{padding:1.4vh;font-size:2.4vh;background:#333;color:#fff}
+        padding:3vh 4vw;box-sizing:border-box;overflow:auto;
+        background:radial-gradient(ellipse at top,#16357e 0%,#0a1a42 55%,#050c20 100%)}
+  #menuArriba{width:100%;max-width:1400px;display:flex;align-items:center;justify-content:space-between;margin-bottom:4vh}
+  #menuLogo{height:6vh;background:#fff;padding:1vh 1.4vh;border-radius:1vh}
+  #menuReloj{font-size:5vh;font-weight:bold;letter-spacing:1px}
+  #menuFecha{font-size:1.9vh;color:#9fb3e0;text-align:right}
+  #menu h1{font-size:4.2vh;margin:0 0 .6vh;font-weight:bold}
+  #menuSub{font-size:2vh;color:#9fb3e0;margin:0 0 3.5vh}
+  .grupo{width:100%;max-width:1400px;display:flex;flex-wrap:wrap;justify-content:center;gap:2.2vh;margin-bottom:2.2vh}
+  #menu a.tv{display:flex;flex-direction:column;align-items:center;justify-content:center;
+          width:min(300px,40vw);height:18vh;min-height:120px;color:#fff;text-decoration:none;
+          background:rgba(255,255,255,.07);border:.4vh solid rgba(255,255,255,.12);border-radius:2vh;box-sizing:border-box;
+          transition:transform .15s,background .15s,border-color .15s}
+  #menu a.tv .ico{width:7vh;height:4.6vh;border:.5vh solid #fff;border-radius:.8vh;position:relative;margin-bottom:1.6vh}
+  #menu a.tv .ico:after{content:'';position:absolute;left:50%;bottom:-1.6vh;width:3vh;height:.5vh;margin-left:-1.5vh;background:#fff;border-radius:.3vh}
+  #menu a.tv b{font-size:3.4vh}
+  #menu a.tv small{font-size:1.7vh;color:#9fb3e0;margin-top:.4vh}
+  #menu a.tv:focus,#menu a.tv:hover{outline:none;background:#ffd100;border-color:#fff;color:#0a1a42;transform:scale(1.06)}
+  #menu a.tv:focus .ico,#menu a.tv:hover .ico{border-color:#0a1a42}
+  #menu a.tv:focus .ico:after,#menu a.tv:hover .ico:after{background:#0a1a42}
+  #menu a.tv:focus small,#menu a.tv:hover small{color:#0a1a42}
+  #menuAbajo{display:flex;gap:2vh;align-items:center;margin-top:2vh}
+  #menu a.chico{display:block;padding:1.2vh 2.4vh;font-size:2vh;color:#fff;text-decoration:none;background:rgba(255,255,255,.1);
+          border:.3vh solid transparent;border-radius:1vh}
+  #menu a.chico:focus,#menu a.chico:hover{border-color:#ffd100;outline:none}
+  #verMenu{font-size:1.6vh;color:#5d6f99;margin:0}
+  #menu a.mini{padding:2px 8px;font-size:1.4vh;color:#33406a;text-decoration:none}
+  #menu a.mini:focus,#menu a.mini:hover{color:#9fb3e0;outline:none}
   #v{display:none;width:100%;height:100%;object-fit:contain}
   #promo{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#111;z-index:8;overflow:hidden}
   #promoFondo{position:absolute;top:-6%;left:-6%;width:112%;height:112%;background-size:cover;background-position:center;
@@ -211,18 +230,43 @@
 </head>
 <body>
 <div id="menu">
-  <a class="mini" href="#" data-clave="lucas">lucas</a>
-  <a class="chico" href="?config">⚙ Configuración</a>
-  <div id="verMenu"></div>
+  <div id="menuArriba">
+    <img id="menuLogo" src="icono-app-logo.png" alt="YPF Boxes">
+    <div><div id="menuReloj"></div><div id="menuFecha"></div></div>
+  </div>
   <h1>Elegí esta pantalla</h1>
-  <a href="#" data-clave="tienda1">TV 1</a>
-  <a href="#" data-clave="tienda2">TV 2</a>
-  <a href="#" data-clave="tienda3">TV 3</a>
-  <a href="#" data-clave="tienda4">TV 4</a>
-  <a href="#" data-clave="boxes">TV Boxes</a>
-  <a href="#" data-clave="patio">TV Patio</a>
-  <a href="#" data-clave="beta">TV Beta (Drive)</a>
+  <p id="menuSub">Usá las flechas del control y apretá OK</p>
+  <div class="grupo">
+    <a class="tv" href="#" data-clave="tienda1"><span class="ico"></span><b>TV 1</b><small>Tienda</small></a>
+    <a class="tv" href="#" data-clave="tienda2"><span class="ico"></span><b>TV 2</b><small>Tienda</small></a>
+    <a class="tv" href="#" data-clave="tienda3"><span class="ico"></span><b>TV 3</b><small>Tienda</small></a>
+    <a class="tv" href="#" data-clave="tienda4"><span class="ico"></span><b>TV 4</b><small>Tienda</small></a>
+  </div>
+  <div class="grupo">
+    <a class="tv" href="#" data-clave="boxes"><span class="ico"></span><b>Boxes</b><small>Lubricentro</small></a>
+    <a class="tv" href="#" data-clave="patio"><span class="ico"></span><b>Patio</b><small>Playa</small></a>
+    <a class="tv" href="#" data-clave="beta"><span class="ico"></span><b>Beta</b><small>Videos de Drive</small></a>
+  </div>
+  <div id="menuAbajo">
+    <a class="chico" href="?config">⚙ Configuración</a>
+    <div id="verMenu"></div>
+    <a class="mini" href="#" data-clave="lucas">lucas</a>
+  </div>
 </div>
+<script>
+(function(){
+  function reloj(){
+    var d=new Date(), r=document.getElementById('menuReloj'), f=document.getElementById('menuFecha');
+    if(!r) return;
+    var h=d.getHours(), m=d.getMinutes();
+    r.innerHTML=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;
+    var dias=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+    var meses=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    f.innerHTML=dias[d.getDay()]+' '+d.getDate()+' de '+meses[d.getMonth()];
+  }
+  reloj(); setInterval(reloj,20000);
+})();
+</script>
 <div id="capa">
   <p id="capaNombre"></p>
   <button id="btnCambiar">Cambiar pantalla</button>
