@@ -620,6 +620,40 @@
         cargarYT(ytIds[ytIdx]);
       });
     }
+    // ---- Menú por horario (por ahora solo Boxes): Comida en su franja, Cafetería el resto ----
+    var ultimaL = null, franjaActual = '', timerFranja = null;
+    function dentroFranja(desde, hasta){
+      var a = aMinutos(desde), b = aMinutos(hasta), m = minutosAhora();
+      if (a === b) return false;
+      return a < b ? (m >= a && m < b) : (m >= a || m < b);   // si cruza la medianoche
+    }
+    function enFranjaComida(mh){
+      var fr = mh.franjas || [{ desde: mh.desde || '11:30', hasta: mh.hasta || '16:00' }];
+      for (var i = 0; i < fr.length; i++) if (fr[i] && fr[i].desde && fr[i].hasta && dentroFranja(fr[i].desde, fr[i].hasta)) return true;
+      return false;
+    }
+    function franjaDe(L, clave){
+      var mh = L && L.menuHorario && L.menuHorario[clave];
+      if (!mh || !mh.activo) return '';
+      return enFranjaComida(mh) ? 'comida' : 'cafe';
+    }
+    function idsDe(L, clave){
+      var f = franjaDe(L, clave);
+      if (f === 'comida') return (L.yt && L.yt[clave + 'Comida']) || [];
+      return (L && L.yt && L.yt[clave]) || [];
+    }
+    function vigilarFranja(){
+      clearInterval(timerFranja);
+      timerFranja = setInterval(function(){
+        if (!actual || !ultimaL || !modoYT) return;
+        var f = franjaDe(ultimaL, actual);
+        if (f === franjaActual) return;
+        franjaActual = f;
+        firmaActual = firmaDe(ultimaL);
+        ponerYT(idsDe(ultimaL, actual));
+      }, 30000);
+    }
+
     function ponerYT(ids){
       modoYT = true;
       ytIds = ids; ytIdx = 0; ytErrores = 0;
@@ -994,7 +1028,8 @@
         if (dr.length) { ponerDrive(dr); arrancarChequeo(); return; }
         pararDrive();
         if (L && L.recargar) { try { localStorage.setItem('recargar', String(L.recargar)); } catch(e){} }
-        if (L && L.yt) { versionActual = L.v; ponerYT(L.yt[clave] || []); arrancarChequeo(); return; }
+        ultimaL = L; franjaActual = franjaDe(L, clave); vigilarFranja();
+        if (L && L.yt) { versionActual = L.v; ponerYT(idsDe(L, clave)); arrancarChequeo(); return; }
         pararYT();
         v.style.display = 'block';
         var archivos = (L && L[clave]) ? L[clave] : [clave + '.mp4'];
@@ -1024,10 +1059,10 @@
     // Resume lo que le toca a ESTA pantalla, para no cortar el video por cambios de otra
     function firmaDe(L){
       if (!L) return '';
-      var yt = (L.yt && L.yt[actual]) || [];
+      var yt = idsDe(L, actual);
       var dr = (L.drive && L.drive[actual]) || [];
       var vivo = (actual === 'lucas') ? (L.vivo || '') : '';
-      return JSON.stringify([yt, dr, vivo, (L[actual] || [])]);
+      return JSON.stringify([yt, dr, vivo, (L[actual] || []), franjaDe(L, actual)]);
     }
 
     function arrancarChequeo(){
@@ -1037,6 +1072,7 @@
         pedirLista(function(L){
           if (!L || !actual) return;
           revisarRecarga(L);
+          ultimaL = L;
           calidad = L.calidad || ''; pedirCalidad();
           escalar = L.escala !== 'normal'; ajustarEscala();
           promos = L.promos || [];
@@ -1051,7 +1087,7 @@
           var dr2 = (L.drive && L.drive[actual]) || [];
           if (dr2.length) { ponerDrive(dr2); return; }
           if (modoDrive) pararDrive();
-          if (L.yt) { ponerYT(L.yt[actual] || []); return; }
+          if (L.yt) { franjaActual = franjaDe(L, actual); ponerYT(idsDe(L, actual)); return; }
           var c = actual, mio = turno;
           actualizando = true;
           bajarTodos(L[c] || [], L.v, null, function(res, fallasRed){
@@ -1171,6 +1207,7 @@
   const pantallas = [['tienda1','TV 1'],['tienda2','TV 2'],['tienda3','TV 3'],['tienda4','TV 4'],['boxes','TV Boxes'],['patio','TV Patio'],['beta','TV Beta']];
   const LUGARES = 4;
   const slots = [];
+  const menuUI = {};
 
   function idYouTube(link){
     const m = link.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([a-zA-Z0-9_-]{11})/);
@@ -1198,6 +1235,7 @@
       </div></div>`;
     caja.querySelector('.cabTv').onclick = () => caja.classList.toggle('plegada');
     const cont = caja.querySelector('.slots');
+    if (clave === 'boxes') armarMenuHorario(caja, cont);
     for (let n = 1; n <= LUGARES; n++) {
       const el = document.createElement('div');
       el.className = 'slot vacio';
@@ -1216,6 +1254,54 @@
     }
     $('tvs').appendChild(caja);
   });
+
+  // ---- Menú por horario de Boxes: casilleros de Comida + franja horaria ----
+  function crearSlot(clave, n, caja, cont){
+    const el = document.createElement('div');
+    el.className = 'slot vacio';
+    el.innerHTML = `<div class="titulo">Video ${n}</div>
+      <div class="previa"></div>
+      <div class="hueco">Vacío</div>
+      <input type="text" class="link" placeholder="Pegá el link de YouTube">
+      <div class="botones"><button class="quitar">Quitar</button></div>
+      <div class="estado"></div>`;
+    const sl = { clave, n, caja, el, previa: el.querySelector('.previa'), link: el.querySelector('.link'),
+                 quitar: el.querySelector('.quitar'), estado: el.querySelector('.estado'), id: null };
+    sl.link.addEventListener('input', () => { leerLink(sl); hayCambios(); });
+    sl.quitar.onclick = () => { sl.link.value = ''; leerLink(sl); hayCambios(); };
+    slots.push(sl);
+    cont.appendChild(el);
+  }
+  function armarMenuHorario(caja, contCafe){
+    const box = document.createElement('div');
+    box.className = 'menuHorario';
+    box.innerHTML = `<label style="font-size:14px;margin:0 0 8px;display:block"><input type="checkbox" class="mhActivo">
+        <b>Menú por horario</b>: Comida en el almuerzo y la cena, Cafetería en el desayuno y la merienda</label>
+      <div class="mhCampos" style="display:none">
+        <div style="display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin-bottom:6px">
+          <b style="font-size:13px;width:70px">Almuerzo</b>
+          <label style="margin:0;font-size:13px">desde<input type="time" class="mhDesde" value="11:30"></label>
+          <label style="margin:0;font-size:13px">hasta<input type="time" class="mhHasta" value="16:00"></label>
+        </div>
+        <div style="display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin-bottom:10px">
+          <b style="font-size:13px;width:70px">Cena</b>
+          <label style="margin:0;font-size:13px">desde<input type="time" class="mhDesde2" value="20:00"></label>
+          <label style="margin:0;font-size:13px">hasta<input type="time" class="mhHasta2" value="00:00"></label>
+        </div>
+        <p class="nota" style="margin:0 0 10px">Fuera de esas franjas pasan los de Cafetería (desayuno y merienda). Si no usás la cena, dejá desde y hasta iguales.</p>
+        <h3 style="margin:6px 0;font-size:15px">🍔 Videos de Comida</h3>
+        <div class="slots mhSlots"></div>
+        <h3 style="margin:14px 0 6px;font-size:15px">☕ Videos de Cafetería <small style="font-weight:normal;color:#777">(el resto del horario)</small></h3>
+      </div>`;
+    contCafe.parentNode.insertBefore(box, contCafe);
+    const u = { box, activo: box.querySelector('.mhActivo'), desde: box.querySelector('.mhDesde'),
+                hasta: box.querySelector('.mhHasta'), desde2: box.querySelector('.mhDesde2'),
+                hasta2: box.querySelector('.mhHasta2'), campos: box.querySelector('.mhCampos') };
+    u.activo.addEventListener('change', () => { u.campos.style.display = u.activo.checked ? '' : 'none'; hayCambios(); });
+    [u.desde, u.hasta, u.desde2, u.hasta2].forEach(i => i.addEventListener('change', hayCambios));
+    for (let n = 1; n <= LUGARES; n++) crearSlot('boxesComida', n, caja, box.querySelector('.mhSlots'));
+    menuUI.boxes = u;
+  }
 
   // ---- Días de la semana ----
   const DIAS = [[1,'Lun'],[2,'Mar'],[3,'Mié'],[4,'Jue'],[5,'Vie'],[6,'Sáb'],[0,'Dom']];
@@ -1294,6 +1380,15 @@
       L.horarios[clave] = { propio: true, activo: p.activo.checked, desde: p.desde.value || '07:00',
                             hasta: p.hasta.value || '22:00', dias: leerDias(p.dias) };
     });
+    L.menuHorario = {};
+    Object.keys(menuUI).forEach(clave => {
+      const u = menuUI[clave], lista = slots.filter(x => x.clave === clave + 'Comida');
+      L.menuHorario[clave] = { activo: u.activo.checked, franjas: [
+        { nombre: 'Almuerzo', desde: u.desde.value || '11:30', hasta: u.hasta.value || '16:00' },
+        { nombre: 'Cena', desde: u.desde2.value || '20:00', hasta: u.hasta2.value || '00:00' } ] };
+      L.slots[clave + 'Comida'] = lista.map(x => x.id || '');
+      L.yt[clave + 'Comida'] = lista.filter(x => x.id).map(x => x.id);
+    });
     pantallas.forEach(([clave]) => {
       const lista = slots.filter(x => x.clave === clave);
       L.slots[clave] = lista.map(x => x.id || '');
@@ -1354,6 +1449,14 @@
       if (h.desde) p.desde.value = h.desde;
       if (h.hasta) p.hasta.value = h.hasta;
       ponerDias(p.dias, h.dias);
+    });
+    Object.keys(menuUI).forEach(clave => {
+      const u = menuUI[clave], mh = L.menuHorario && L.menuHorario[clave];
+      u.activo.checked = !!(mh && mh.activo);
+      u.campos.style.display = u.activo.checked ? '' : 'none';
+      const fr = (mh && mh.franjas) || [];
+      if (fr[0]) { u.desde.value = fr[0].desde; u.hasta.value = fr[0].hasta; }
+      if (fr[1]) { u.desde2.value = fr[1].desde; u.hasta2.value = fr[1].hasta; }
     });
     slots.forEach(sl => {
       let id = null;
