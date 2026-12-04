@@ -41,6 +41,13 @@
   #menu a.mini{padding:2px 8px;font-size:1.4vh;color:#33406a;text-decoration:none}
   #menu a.mini:focus,#menu a.mini:hover{color:#9fb3e0;outline:none}
   #v{display:none;width:100%;height:100%;object-fit:contain}
+  /* TV colgada en vertical: se gira toda la pantalla */
+  html.giro90 body{position:fixed;top:0;left:0;width:100vh;height:100vw;overflow:hidden;
+        transform-origin:0 0;-webkit-transform-origin:0 0;
+        transform:translateX(100vw) rotate(90deg);-webkit-transform:translateX(100vw) rotate(90deg)}
+  html.giro270 body{position:fixed;top:0;left:0;width:100vh;height:100vw;overflow:hidden;
+        transform-origin:0 0;-webkit-transform-origin:0 0;
+        transform:translateY(100vh) rotate(-90deg);-webkit-transform:translateY(100vh) rotate(-90deg)}
   #vdc{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#000;overflow:hidden}
   #vdc iframe{position:absolute;top:-1%;left:-1%;width:102%;height:102%;border:0;pointer-events:none}
   #promo{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#111;z-index:8;overflow:hidden}
@@ -438,7 +445,7 @@
     <span class="texto" id="barraTexto">Tenés cambios sin guardar</span>
     <button id="barraBoton">Guardar en las TV</button>
   </div>
-  <p class="version">Versión 65</p>
+  <p class="version">Versión 67</p>
   </div>
 </div>
 
@@ -446,7 +453,7 @@
 <script>
   var q = location.search;
   if (q.indexOf('config') < 0) {
-    var VERSION = '66';
+    var VERSION = '67';
     var nombres = { tienda1:'TV 1', tienda2:'TV 2', tienda3:'TV 3', tienda4:'TV 4', boxes:'TV Boxes', patio:'TV Patio', beta:'TV Beta', lucas:'lucas' };
     var $ = function(id){ return document.getElementById(id); };
     var v = $('v'), menu = $('menu'), capa = $('capa'), aviso = $('aviso'), msg = $('msg'), cargando = $('cargando');
@@ -573,7 +580,15 @@
       try { yt.setPlaybackQualityRange(laCalidad(), laCalidad()); } catch(e){}
     }
     // El reproductor se arma en 1920x1080 y se achica con CSS: así YouTube manda la mejor calidad
-    var escalar = true;
+    var escalar = true, giro = 0;
+    function aplicarGiro(L){
+      var g = +((L && L.girar && actual && L.girar[actual]) || 0);
+      if (g !== 90 && g !== 270) g = 0;
+      giro = g;
+      var h = document.documentElement;
+      h.className = (h.className || '').replace(/\s*giro(90|270)/g, '') + (g ? ' giro' + g : '');
+      ajustarEscala();
+    }
     function ajustarEscala(){
       var marco = $('yt').getElementsByTagName('iframe')[0];
       if (!marco) return;
@@ -584,10 +599,12 @@
         marco.style.left = '-1%'; marco.style.top = '-1%';
         return;
       }
-      var bw = (actual === 'sacoma') ? 1080 : 1920;   // Sacoma es una pantalla vertical
-      var bh = (actual === 'sacoma') ? 1920 : 1080;
+      var vertical = (actual === 'sacoma') || giro;     // pantalla vertical
+      var bw = vertical ? 1080 : 1920;
+      var bh = vertical ? 1920 : 1080;
       marco.style.width = bw + 'px'; marco.style.height = bh + 'px';
       var w = window.innerWidth || bw, h = window.innerHeight || bh;
+      if (giro) { var tmp = w; w = h; h = tmp; }   // la pantalla está girada
       var e = Math.min(w / bw, h / bh) * DEMAS;
       marco.style.transform = 'scale(' + e + ')';
       marco.style.left = Math.round((w - bw * e) / 2) + 'px';
@@ -1029,6 +1046,7 @@
 
     function mostrarMenu(){
       turno++; actual = null; actualizando = false;
+      aplicarGiro(null);
       clearInterval(intervalo);
       clearInterval(timerHorario);
       clearInterval(timerVigila);
@@ -1091,6 +1109,7 @@
         calidad = (L && L.calidad) || '';
         firmaActual = firmaDe(L);
         escalar = !(L && L.escala === 'normal');
+        aplicarGiro(L);
         promos = (L && L.promos) || [];
         horario = L ? L.horario : null; horarios = L ? L.horarios : null;
         arrancarHorario(); arrancarVigilancia();
@@ -1146,7 +1165,7 @@
           revisarRecarga(L);
           ultimaL = L; durs = L.durs || {};
           calidad = L.calidad || ''; pedirCalidad();
-          escalar = L.escala !== 'normal'; ajustarEscala();
+          escalar = L.escala !== 'normal'; aplicarGiro(L);
           promos = L.promos || [];
           horario = L.horario; horarios = L.horarios; revisarHorario();
           if (L.v === versionActual) return;
@@ -1296,6 +1315,12 @@
     caja.className = 'caja tv plegada';
     caja.innerHTML = `<h2 class="cabTv"><span><span class="flecha">▶</span> ${nombre}</span> <small class="cuenta">Sin videos</small></h2>
       <div class="cuerpoTv"><div class="slots"></div>
+      <label style="font-size:14px;margin:12px 0 0;display:block">Orientación de la TV
+        <select class="girarTv" data-tv="${clave}" style="display:block;margin-top:4px;padding:8px;font-size:14px;border:1px solid #bbb;border-radius:6px">
+          <option value="0">Horizontal (normal)</option>
+          <option value="90">Vertical: girar a la derecha ↻</option>
+          <option value="270">Vertical: girar a la izquierda ↺</option>
+        </select></label>
       <label class="ocultarInicio" style="font-size:14px;margin:12px 0 0;display:block"><input type="checkbox" class="ocultaHome" data-tv="${clave}"> Ocultar ${nombre} del inicio (no aparece para elegir en las TV)</label>
       <div class="propio" data-tv="${clave}">
         <label style="font-size:14px;margin:0"><input type="checkbox" class="propioActivo"> Apagar ${nombre} fuera de horario</label>
@@ -1402,6 +1427,7 @@
     propios[clave] = p;
   });
   document.querySelectorAll('.ocultaHome').forEach(c => c.addEventListener('change', hayCambios));
+  document.querySelectorAll('.girarTv').forEach(c => c.addEventListener('change', hayCambios));
 
   function contar(){
     pantallas.forEach(([clave]) => {
@@ -1496,6 +1522,8 @@
       L.horarios[clave] = { propio: true, activo: p.activo.checked, desde: p.desde.value || '07:00',
                             hasta: p.hasta.value || '22:00', dias: leerDias(p.dias) };
     });
+    L.girar = {};
+    document.querySelectorAll('.girarTv').forEach(c => { if (+c.value) L.girar[c.getAttribute('data-tv')] = +c.value; });
     L.durs = {};
     slots.forEach(sl => { if (sl.id && sl.id.indexOf('dr:') === 0 && sl.seg && +sl.seg.value) L.durs[sl.id.slice(3)] = +sl.seg.value; });
     L.ocultas = Array.from(document.querySelectorAll('.ocultaHome:checked')).map(c => c.getAttribute('data-tv'));
@@ -1569,6 +1597,7 @@
       if (h.hasta) p.hasta.value = h.hasta;
       ponerDias(p.dias, h.dias);
     });
+    document.querySelectorAll('.girarTv').forEach(c => { c.value = String((L.girar && L.girar[c.getAttribute('data-tv')]) || 0); });
     document.querySelectorAll('.ocultaHome').forEach(c => { c.checked = (L.ocultas || []).indexOf(c.getAttribute('data-tv')) > -1; });
     Object.keys(menuUI).forEach(clave => {
       const u = menuUI[clave], mh = L.menuHorario && L.menuHorario[clave];
