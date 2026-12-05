@@ -436,6 +436,11 @@
   <div class="caja" id="cajaRadio">
     <h2>📻 Radio en las TV</h2>
     <p class="nota" style="margin-top:0">Pegá el link de transmisión de una radio por internet (termina en .mp3, .aac o /stream, por ejemplo). Suena de fondo mientras pasan los videos, en las TV que tildes. Fuera de horario se apaga.</p>
+    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+      <input type="text" id="radioBuscar" placeholder="🔎 Buscar radio argentina (ej: Mitre, Rock, Cadena 3)…" style="flex:1;min-width:220px;padding:10px;font-size:15px;border:1px solid #bbb;border-radius:6px">
+      <button type="button" id="radioVerLista">Ver radios argentinas</button>
+    </div>
+    <div id="radioLista" style="display:none;max-height:320px;overflow:auto;border:1px solid #ddd;border-radius:8px;margin-bottom:10px;background:#fafbfd"></div>
     <input type="text" id="radioUrl" placeholder="https://… link de la radio" style="width:100%;box-sizing:border-box;padding:10px;font-size:15px;border:1px solid #bbb;border-radius:6px">
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0">
       <button type="button" id="radioProbar">▶ Probar</button>
@@ -459,7 +464,7 @@
     <span class="texto" id="barraTexto">Tenés cambios sin guardar</span>
     <button id="barraBoton">Guardar en las TV</button>
   </div>
-  <p class="version">Versión 70</p>
+  <p class="version">Versión 71</p>
   </div>
 </div>
 
@@ -467,7 +472,7 @@
 <script>
   var q = location.search;
   if (q.indexOf('config') < 0) {
-    var VERSION = '70';
+    var VERSION = '71';
     var nombres = { tienda1:'TV 1', tienda2:'TV 2', tienda3:'TV 3', tienda4:'TV 4', boxes:'TV Boxes', patio:'TV Patio', beta:'TV Beta', sacoma:'Boxes Sacoma', lucas:'lucas' };
     var $ = function(id){ return document.getElementById(id); };
     var v = $('v'), menu = $('menu'), capa = $('capa'), aviso = $('aviso'), msg = $('msg'), cargando = $('cargando');
@@ -1538,6 +1543,63 @@
     l.innerHTML = `<input type="checkbox" class="radioTv" value="${clave}"> ${nombre}`;
     $('radioTvs').appendChild(l);
   });
+  // Lista de radios argentinas desde radio-browser.info (base pública y gratuita)
+  const SERVIDORES_RADIO = ['https://de1.api.radio-browser.info', 'https://nl1.api.radio-browser.info', 'https://at1.api.radio-browser.info', 'https://fi1.api.radio-browser.info'];
+  let radiosAR = null;
+  async function traerRadios(){
+    if (radiosAR) return radiosAR;
+    for (const sv of SERVIDORES_RADIO) {
+      try {
+        const r = await fetch(sv + '/json/stations/search?countrycode=AR&hidebroken=true&order=clickcount&reverse=true&limit=400');
+        if (!r.ok) continue;
+        const d = await r.json();
+        const vistos = {};
+        radiosAR = d.filter(x => {
+          const u = String(x.url_resolved || x.url || '');
+          if (!/^https:/i.test(u)) return false;                       // la web es https: solo radios https
+          if (/\.m3u8|\.pls$|\.m3u$/i.test(u) || x.hls == 1) return false;   // formatos que las TV no pasan
+          const k = String(x.name || '').trim().toLowerCase();
+          if (!k || vistos[k]) return false;
+          vistos[k] = 1; return true;
+        }).map(x => ({ nombre: String(x.name).trim(), url: x.url_resolved || x.url, tags: x.tags || '', lugar: x.state || '', logo: x.favicon || '' }));
+        return radiosAR;
+      } catch(e){}
+    }
+    return null;
+  }
+  function esc(t){ return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  async function mostrarRadios(){
+    const caja = $('radioLista');
+    caja.style.display = 'block';
+    if (!radiosAR) caja.innerHTML = '<p class="nota" style="padding:10px;margin:0">Buscando radios…</p>';
+    const lista = await traerRadios();
+    if (!lista) { caja.innerHTML = '<p class="nota" style="padding:10px;margin:0;color:#c00">No se pudo traer la lista de radios. Probá de nuevo en un rato.</p>'; return; }
+    const q = $('radioBuscar').value.trim().toLowerCase();
+    const f = lista.filter(x => !q || (x.nombre + ' ' + x.tags + ' ' + x.lugar).toLowerCase().indexOf(q) > -1).slice(0, 150);
+    if (!f.length) { caja.innerHTML = '<p class="nota" style="padding:10px;margin:0">No encontré radios con ese nombre.</p>'; return; }
+    caja.innerHTML = f.map((x, i) => `<div class="radioItem" data-i="${i}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #eee;cursor:pointer">
+        ${x.logo ? `<img src="${esc(x.logo)}" style="width:28px;height:28px;object-fit:contain;border-radius:4px;background:#fff" onerror="this.style.visibility='hidden'">` : '<span style="width:28px;text-align:center">📻</span>'}
+        <div style="flex:1;min-width:0"><b style="font-size:14px">${esc(x.nombre)}</b>
+          <div style="font-size:12px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc([x.lugar, x.tags].filter(Boolean).join(' · '))}</div></div>
+        <span style="font-size:13px;color:#1e3a8a">Elegir</span></div>`).join('');
+    caja.querySelectorAll('.radioItem').forEach(el => {
+      el.onmouseenter = () => el.style.background = '#eef3ff';
+      el.onmouseleave = () => el.style.background = '';
+      el.onclick = () => {
+        const x = f[+el.getAttribute('data-i')];
+        $('radioUrl').value = x.url;
+        $('radioEstado').textContent = 'Elegiste ' + x.nombre + '. Probala antes de guardar.';
+        caja.style.display = 'none';
+        hayCambios();
+        if (!prueba.paused) { prueba.pause(); $('radioProbar').textContent = '▶ Probar'; }
+        $('radioProbar').click();
+      };
+    });
+  }
+  $('radioVerLista').onclick = mostrarRadios;
+  let tBuscar = null;
+  $('radioBuscar').addEventListener('input', () => { clearTimeout(tBuscar); tBuscar = setTimeout(mostrarRadios, 300); });
+
   const prueba = new Audio();
   $('radioUrl').addEventListener('input', () => { hayCambios(); if (!prueba.paused) { prueba.pause(); $('radioProbar').textContent = '▶ Probar'; } });
   $('radioVol').addEventListener('input', () => { $('radioVolTxt').textContent = $('radioVol').value + '%'; prueba.volume = $('radioVol').value / 100; hayCambios(); });
