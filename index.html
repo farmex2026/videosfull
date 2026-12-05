@@ -459,7 +459,7 @@
     <span class="texto" id="barraTexto">Tenés cambios sin guardar</span>
     <button id="barraBoton">Guardar en las TV</button>
   </div>
-  <p class="version">Versión 69</p>
+  <p class="version">Versión 70</p>
   </div>
 </div>
 
@@ -467,7 +467,7 @@
 <script>
   var q = location.search;
   if (q.indexOf('config') < 0) {
-    var VERSION = '69';
+    var VERSION = '70';
     var nombres = { tienda1:'TV 1', tienda2:'TV 2', tienda3:'TV 3', tienda4:'TV 4', boxes:'TV Boxes', patio:'TV Patio', beta:'TV Beta', sacoma:'Boxes Sacoma', lucas:'lucas' };
     var $ = function(id){ return document.getElementById(id); };
     var v = $('v'), menu = $('menu'), capa = $('capa'), aviso = $('aviso'), msg = $('msg'), cargando = $('cargando');
@@ -814,9 +814,19 @@
     }
     // ---- Radio: suena de fondo mientras pasan los videos (los videos van sin sonido) ----
     var radio = $('radio'), radioURL = '', radioOn = false, timerRadio = null, esperandoToque = false;
+    var silencioVideos = false;
+    function aplicarSilencio(L, conRadio){
+      silencioVideos = !!(conRadio || (L && L.silencio && actual && L.silencio[actual]));
+      if (silencioVideos) {
+        conSonido = false;
+        if (yt && ytListo) { try { yt.mute(); } catch(e){} }
+        try { v.muted = true; } catch(e){}
+      }
+    }
     function aplicarRadio(L){
       var r = L && L.radio;
       var on = !!(r && r.url && actual && (r.tvs || []).indexOf(actual) > -1);
+      aplicarSilencio(L, on);   // con radio, los videos van siempre sin sonido
       if (!on) { radioOn = false; radioURL = ''; clearTimeout(timerRadio); try { radio.pause(); } catch(e){} radio.removeAttribute('src'); return; }
       radio.volume = Math.max(0, Math.min(1, (+r.vol || 80) / 100));
       radioOn = true;
@@ -849,6 +859,7 @@
     radio.addEventListener('playing', function(){ clearTimeout(timerRadio); });
 
     function activarSonido(){
+      if (silencioVideos) { sonarRadio(); return; }   // videos silenciados: solo suena la radio
       conSonido = true;
       if (modoYT) { if (yt && ytListo) { try { yt.unMute(); yt.playVideo(); } catch(e){} } }
       else { v.muted = false; play(); }
@@ -1411,6 +1422,7 @@
           <option value="90">Vertical: girar a la derecha ↻</option>
           <option value="270">Vertical: girar a la izquierda ↺</option>
         </select></label>
+      <label style="font-size:14px;margin:12px 0 0;display:block"><input type="checkbox" class="silencioTv" data-tv="${clave}"> Silenciar los videos de ${nombre} <span style="color:#777">(si tiene radio, se silencian solos)</span></label>
       <label class="ocultarInicio" style="font-size:14px;margin:12px 0 0;display:block"><input type="checkbox" class="ocultaHome" data-tv="${clave}"> Ocultar ${nombre} del inicio (no aparece para elegir en las TV)</label>
       <div class="propio" data-tv="${clave}">
         <label style="font-size:14px;margin:0"><input type="checkbox" class="propioActivo"> Apagar ${nombre} fuera de horario</label>
@@ -1518,6 +1530,7 @@
   });
   document.querySelectorAll('.ocultaHome').forEach(c => c.addEventListener('change', hayCambios));
   document.querySelectorAll('.girarTv').forEach(c => c.addEventListener('change', hayCambios));
+  document.querySelectorAll('.silencioTv').forEach(c => c.addEventListener('change', hayCambios));
   // ---- Radio ----
   pantallas.forEach(([clave, nombre]) => {
     const l = document.createElement('label');
@@ -1635,6 +1648,8 @@
     });
     L.radio = { url: $('radioUrl').value.trim(), vol: +$('radioVol').value || 80,
                 tvs: Array.from(document.querySelectorAll('.radioTv:checked')).map(c => c.value) };
+    L.silencio = {};
+    document.querySelectorAll('.silencioTv:checked').forEach(c => { L.silencio[c.getAttribute('data-tv')] = true; });
     L.girar = {};
     document.querySelectorAll('.girarTv').forEach(c => { if (+c.value) L.girar[c.getAttribute('data-tv')] = +c.value; });
     L.durs = {};
@@ -1714,6 +1729,7 @@
     $('radioUrl').value = rd.url || '';
     $('radioVol').value = rd.vol || 80; $('radioVolTxt').textContent = $('radioVol').value + '%';
     document.querySelectorAll('.radioTv').forEach(c => { c.checked = (rd.tvs || []).indexOf(c.value) > -1; });
+    document.querySelectorAll('.silencioTv').forEach(c => { c.checked = !!(L.silencio && L.silencio[c.getAttribute('data-tv')]); });
     document.querySelectorAll('.girarTv').forEach(c => { c.value = String((L.girar && L.girar[c.getAttribute('data-tv')]) || 0); });
     document.querySelectorAll('.ocultaHome').forEach(c => { c.checked = (L.ocultas || []).indexOf(c.getAttribute('data-tv')) > -1; });
     Object.keys(menuUI).forEach(clave => {
