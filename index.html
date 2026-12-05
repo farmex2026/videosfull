@@ -27,6 +27,7 @@
           transition:transform .15s,background .15s,border-color .15s}
   #menu a.tv .ico{width:7vh;height:4.6vh;border:.5vh solid #fff;border-radius:.8vh;position:relative;margin-bottom:1.6vh}
   #menu a.tv .ico:after{content:'';position:absolute;left:50%;bottom:-1.6vh;width:3vh;height:.5vh;margin-left:-1.5vh;background:#fff;border-radius:.3vh}
+  #menu a.tv .ico.ver{width:3.4vh;height:6vh}
   #menu a.tv b{font-size:3.4vh}
   #menu a.tv small{font-size:1.7vh;color:#9fb3e0;margin-top:.4vh}
   #menu a.tv:focus,#menu a.tv:hover{outline:none;background:#ffd100;border-color:#fff;color:#0a1a42;transform:scale(1.06)}
@@ -255,6 +256,7 @@
     <a class="tv" href="#" data-clave="boxes"><span class="ico"></span><b>Boxes</b><small>Lubricentro</small></a>
     <a class="tv" href="#" data-clave="patio"><span class="ico"></span><b>Patio</b><small>Playa</small></a>
     <a class="tv" href="#" data-clave="beta"><span class="ico"></span><b>Beta</b><small>Videos de Drive</small></a>
+    <a class="tv" href="#" data-clave="sacoma"><span class="ico ver"></span><b>Boxes Sacoma</b><small>Pantalla vertical</small></a>
   </div>
   <div id="menuAbajo">
     <a class="chico" href="?config">⚙ Configuración</a>
@@ -289,6 +291,7 @@
 <button id="btnMenu">☰ Menú</button>
 
 <video id="v" autoplay muted playsinline></video>
+<audio id="radio" preload="none"></audio>
 <div id="vdc"><iframe id="vdi" allow="autoplay" allowfullscreen></iframe></div>
 <div id="yt"><div id="ytPlayer"></div></div>
 <div id="dr"><iframe id="drMarco" allow="autoplay" allowfullscreen></iframe></div>
@@ -430,9 +433,20 @@
       </select></label>
   </div>
   <div id="tvs"></div>
+  <div class="caja" id="cajaRadio">
+    <h2>📻 Radio en las TV</h2>
+    <p class="nota" style="margin-top:0">Pegá el link de transmisión de una radio por internet (termina en .mp3, .aac o /stream, por ejemplo). Suena de fondo mientras pasan los videos, en las TV que tildes. Fuera de horario se apaga.</p>
+    <input type="text" id="radioUrl" placeholder="https://… link de la radio" style="width:100%;box-sizing:border-box;padding:10px;font-size:15px;border:1px solid #bbb;border-radius:6px">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0">
+      <button type="button" id="radioProbar">▶ Probar</button>
+      <span id="radioEstado" class="nota" style="margin:0"></span>
+      <label style="margin:0;font-size:14px">Volumen <input type="range" id="radioVol" min="10" max="100" step="5" value="80" style="vertical-align:middle"> <span id="radioVolTxt">80%</span></label>
+    </div>
+    <div id="radioTvs" style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px"></div>
+  </div>
   <div class="caja cajaArriba" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
     <button id="actualizarArriba">🔄 Actualizar las TV ahora</button>
-    <span class="nota" style="margin:0">Hace que las 6 pantallas recarguen la página y tomen la última versión.</span>
+    <span class="nota" style="margin:0">Hace que las 8 pantallas recarguen la página y tomen la última versión.</span>
   </div>
   <div class="caja">
     <h2>Guardar cambios</h2>
@@ -445,7 +459,7 @@
     <span class="texto" id="barraTexto">Tenés cambios sin guardar</span>
     <button id="barraBoton">Guardar en las TV</button>
   </div>
-  <p class="version">Versión 67</p>
+  <p class="version">Versión 69</p>
   </div>
 </div>
 
@@ -453,8 +467,8 @@
 <script>
   var q = location.search;
   if (q.indexOf('config') < 0) {
-    var VERSION = '67';
-    var nombres = { tienda1:'TV 1', tienda2:'TV 2', tienda3:'TV 3', tienda4:'TV 4', boxes:'TV Boxes', patio:'TV Patio', beta:'TV Beta', lucas:'lucas' };
+    var VERSION = '69';
+    var nombres = { tienda1:'TV 1', tienda2:'TV 2', tienda3:'TV 3', tienda4:'TV 4', boxes:'TV Boxes', patio:'TV Patio', beta:'TV Beta', sacoma:'Boxes Sacoma', lucas:'lucas' };
     var $ = function(id){ return document.getElementById(id); };
     var v = $('v'), menu = $('menu'), capa = $('capa'), aviso = $('aviso'), msg = $('msg'), cargando = $('cargando');
     var actual = null, versionActual = null, intervalo = null, timerCapa = null, timerCursor = null;
@@ -599,12 +613,12 @@
         marco.style.left = '-1%'; marco.style.top = '-1%';
         return;
       }
-      var vertical = (actual === 'sacoma') || giro;     // pantalla vertical
+      var w = window.innerWidth || 1920, h = window.innerHeight || 1080;
+      if (giro) { var tmp = w; w = h; h = tmp; }   // la pantalla está girada
+      var vertical = h > w;                         // pantalla vertical (girada o parada de fábrica)
       var bw = vertical ? 1080 : 1920;
       var bh = vertical ? 1920 : 1080;
       marco.style.width = bw + 'px'; marco.style.height = bh + 'px';
-      var w = window.innerWidth || bw, h = window.innerHeight || bh;
-      if (giro) { var tmp = w; w = h; h = tmp; }   // la pantalla está girada
       var e = Math.min(w / bw, h / bh) * DEMAS;
       marco.style.transform = 'scale(' + e + ')';
       marco.style.left = Math.round((w - bw * e) / 2) + 'px';
@@ -795,8 +809,45 @@
     }
     function arrancarCompleta(){
       aviso.style.display = 'none';
+      sonarRadio();
       pantallaCompleta();
     }
+    // ---- Radio: suena de fondo mientras pasan los videos (los videos van sin sonido) ----
+    var radio = $('radio'), radioURL = '', radioOn = false, timerRadio = null, esperandoToque = false;
+    function aplicarRadio(L){
+      var r = L && L.radio;
+      var on = !!(r && r.url && actual && (r.tvs || []).indexOf(actual) > -1);
+      if (!on) { radioOn = false; radioURL = ''; clearTimeout(timerRadio); try { radio.pause(); } catch(e){} radio.removeAttribute('src'); return; }
+      radio.volume = Math.max(0, Math.min(1, (+r.vol || 80) / 100));
+      radioOn = true;
+      if (r.url !== radioURL) { radioURL = r.url; radio.src = r.url; }
+      if (!enNegro) sonarRadio();
+    }
+    function sonarRadio(){
+      if (!radioOn || enNegro) return;
+      if (!radio.getAttribute('src')) radio.src = radioURL;
+      try {
+        var pr = radio.play();
+        if (pr && pr['catch']) pr['catch'](function(){ esperarToque(); });
+      } catch(e){ esperarToque(); }
+    }
+    // Si la TV no deja arrancar el sonido solo, arranca con la primera tecla del control
+    function esperarToque(){
+      if (esperandoToque) return;
+      esperandoToque = true;
+      var f = function(){ esperandoToque = false; document.removeEventListener('keydown', f, true); document.removeEventListener('click', f, true); sonarRadio(); };
+      document.addEventListener('keydown', f, true); document.addEventListener('click', f, true);
+    }
+    function reconectarRadio(){
+      if (!radioOn || enNegro) return;
+      clearTimeout(timerRadio);
+      timerRadio = setTimeout(function(){ if (!radioOn || enNegro) return; radio.src = radioURL + (radioURL.indexOf('?') > -1 ? '&' : '?') + 'r=' + Date.now(); sonarRadio(); }, 5000);
+    }
+    radio.addEventListener('error', reconectarRadio);
+    radio.addEventListener('ended', reconectarRadio);
+    radio.addEventListener('stalled', reconectarRadio);
+    radio.addEventListener('playing', function(){ clearTimeout(timerRadio); });
+
     function activarSonido(){
       conSonido = true;
       if (modoYT) { if (yt && ytListo) { try { yt.unMute(); yt.playVideo(); } catch(e){} } }
@@ -843,10 +894,12 @@
         aviso.style.display = 'none';
         msg.style.display = 'none';
         cargando.style.display = 'none';
+        try { radio.pause(); } catch(e){}
         if (enDrive) { clearTimeout(timerVD); $('vdi').src = 'about:blank'; }
         else if (modoYT) { if (yt && ytListo) { try { yt.pauseVideo(); yt.mute(); } catch(e){} } }
         else v.pause();
       } else {
+        sonarRadio();
         if (enDrive) { ponerVD(idVD); }
         else if (modoYT) { if (yt && ytListo) { try { yt.playVideo(); if (conSonido) yt.unMute(); } catch(e){} } }
         else play();
@@ -1046,7 +1099,7 @@
 
     function mostrarMenu(){
       turno++; actual = null; actualizando = false;
-      aplicarGiro(null);
+      aplicarGiro(null); aplicarRadio(null);
       clearInterval(intervalo);
       clearInterval(timerHorario);
       clearInterval(timerVigila);
@@ -1109,7 +1162,7 @@
         calidad = (L && L.calidad) || '';
         firmaActual = firmaDe(L);
         escalar = !(L && L.escala === 'normal');
-        aplicarGiro(L);
+        aplicarGiro(L); aplicarRadio(L);
         promos = (L && L.promos) || [];
         horario = L ? L.horario : null; horarios = L ? L.horarios : null;
         arrancarHorario(); arrancarVigilancia();
@@ -1165,7 +1218,7 @@
           revisarRecarga(L);
           ultimaL = L; durs = L.durs || {};
           calidad = L.calidad || ''; pedirCalidad();
-          escalar = L.escala !== 'normal'; aplicarGiro(L);
+          escalar = L.escala !== 'normal'; aplicarGiro(L); aplicarRadio(L);
           promos = L.promos || [];
           horario = L.horario; horarios = L.horarios; revisarHorario();
           if (L.v === versionActual) return;
@@ -1293,9 +1346,46 @@
   if (location.search.indexOf('config') < 0) return;
   const $ = id => document.getElementById(id);
   document.body.className = 'cfg';
-  $('config').style.display = 'block';
 
-  const pantallas = [['tienda1','TV 1'],['tienda2','TV 2'],['tienda3','TV 3'],['tienda4','TV 4'],['boxes','TV Boxes'],['patio','TV Patio'],['beta','TV Beta']];
+  // ---- Clave para entrar a la Configuración (queda recordada en esta PC) ----
+  const HASH_CLAVE = 'fdf872b132ef141150482eb0bdc4c5f2fd7fc82282bd417e5597d42fcceb1902';
+  async function hash(t){
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  let recordada = '';
+  try { recordada = localStorage.getItem('cfgClave') || ''; } catch(e){}
+  if (recordada === HASH_CLAVE) $('config').style.display = 'block';
+  else {
+    const cand = document.createElement('div');
+    cand.id = 'candado';
+    cand.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#eef1f6;z-index:99;font-family:system-ui,Arial,sans-serif';
+    cand.innerHTML = `<form style="background:#fff;padding:28px 30px;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.12);width:300px;text-align:center">
+        <div style="font-size:34px">🔒</div>
+        <h2 style="margin:6px 0 16px;font-size:20px">Configuración</h2>
+        <input type="password" id="claveCfg" placeholder="Clave" autocomplete="current-password"
+          style="width:100%;box-sizing:border-box;padding:11px;font-size:16px;border:1px solid #bbb;border-radius:8px">
+        <label style="display:block;margin:10px 0 0;font-size:13px;color:#555;text-align:left"><input type="checkbox" id="recordarCfg" checked> Recordar en esta PC</label>
+        <button type="submit" style="margin-top:14px;width:100%;padding:11px;font-size:16px;background:#1e3a8a;color:#fff;border:0;border-radius:8px;cursor:pointer">Entrar</button>
+        <p id="claveMal" style="color:#c00;font-size:14px;margin:10px 0 0;min-height:18px"></p>
+        <p style="margin:6px 0 0"><a href="./?menu" style="font-size:13px">Volver al menú</a></p>
+      </form>`;
+    document.body.appendChild(cand);
+    $('claveCfg').focus();
+    cand.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault();
+      if (await hash($('claveCfg').value) === HASH_CLAVE) {
+        if ($('recordarCfg').checked) { try { localStorage.setItem('cfgClave', HASH_CLAVE); } catch(e){} }
+        cand.remove();
+        $('config').style.display = 'block';
+      } else {
+        $('claveMal').textContent = 'Clave incorrecta';
+        $('claveCfg').select();
+      }
+    };
+  }
+
+  const pantallas = [['tienda1','TV 1'],['tienda2','TV 2'],['tienda3','TV 3'],['tienda4','TV 4'],['boxes','TV Boxes'],['patio','TV Patio'],['beta','TV Beta'],['sacoma','Boxes Sacoma']];
   const LUGARES = 4;
   const slots = [];
   const menuUI = {};
@@ -1428,6 +1518,27 @@
   });
   document.querySelectorAll('.ocultaHome').forEach(c => c.addEventListener('change', hayCambios));
   document.querySelectorAll('.girarTv').forEach(c => c.addEventListener('change', hayCambios));
+  // ---- Radio ----
+  pantallas.forEach(([clave, nombre]) => {
+    const l = document.createElement('label');
+    l.style.margin = '0';
+    l.innerHTML = `<input type="checkbox" class="radioTv" value="${clave}"> ${nombre}`;
+    $('radioTvs').appendChild(l);
+  });
+  const prueba = new Audio();
+  $('radioUrl').addEventListener('input', () => { hayCambios(); if (!prueba.paused) { prueba.pause(); $('radioProbar').textContent = '▶ Probar'; } });
+  $('radioVol').addEventListener('input', () => { $('radioVolTxt').textContent = $('radioVol').value + '%'; prueba.volume = $('radioVol').value / 100; hayCambios(); });
+  document.querySelectorAll('.radioTv').forEach(c => c.addEventListener('change', hayCambios));
+  $('radioProbar').onclick = () => {
+    if (!prueba.paused) { prueba.pause(); $('radioProbar').textContent = '▶ Probar'; $('radioEstado').textContent = ''; return; }
+    const u = $('radioUrl').value.trim();
+    if (!u) { $('radioEstado').textContent = 'Pegá primero el link.'; return; }
+    $('radioEstado').textContent = 'Conectando…';
+    prueba.src = u; prueba.volume = $('radioVol').value / 100;
+    prueba.play().then(() => { $('radioEstado').textContent = '✓ Se escucha'; $('radioProbar').textContent = '⏸ Parar'; })
+      .catch(() => { $('radioEstado').textContent = '✗ Ese link no se puede reproducir. Buscá el link de "stream" de la radio.'; });
+  };
+  prueba.addEventListener('error', () => { if (prueba.getAttribute('src')) { $('radioEstado').textContent = '✗ Ese link no se puede reproducir. Buscá el link de "stream" de la radio.'; $('radioProbar').textContent = '▶ Probar'; } });
 
   function contar(){
     pantallas.forEach(([clave]) => {
@@ -1522,6 +1633,8 @@
       L.horarios[clave] = { propio: true, activo: p.activo.checked, desde: p.desde.value || '07:00',
                             hasta: p.hasta.value || '22:00', dias: leerDias(p.dias) };
     });
+    L.radio = { url: $('radioUrl').value.trim(), vol: +$('radioVol').value || 80,
+                tvs: Array.from(document.querySelectorAll('.radioTv:checked')).map(c => c.value) };
     L.girar = {};
     document.querySelectorAll('.girarTv').forEach(c => { if (+c.value) L.girar[c.getAttribute('data-tv')] = +c.value; });
     L.durs = {};
@@ -1597,6 +1710,10 @@
       if (h.hasta) p.hasta.value = h.hasta;
       ponerDias(p.dias, h.dias);
     });
+    const rd = L.radio || {};
+    $('radioUrl').value = rd.url || '';
+    $('radioVol').value = rd.vol || 80; $('radioVolTxt').textContent = $('radioVol').value + '%';
+    document.querySelectorAll('.radioTv').forEach(c => { c.checked = (rd.tvs || []).indexOf(c.value) > -1; });
     document.querySelectorAll('.girarTv').forEach(c => { c.value = String((L.girar && L.girar[c.getAttribute('data-tv')]) || 0); });
     document.querySelectorAll('.ocultaHome').forEach(c => { c.checked = (L.ocultas || []).indexOf(c.getAttribute('data-tv')) > -1; });
     Object.keys(menuUI).forEach(clave => {
